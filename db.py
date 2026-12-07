@@ -16,11 +16,14 @@ def _cfg(k, d=""):
 @st.cache_resource
 def engine():
     url = _cfg("DATABASE_URL", "sqlite:///data/app.db")
-    if url.startswith("postgres://"):
-        url = url.replace("postgres://", "postgresql://", 1)
+        kw = {"pool_pre_ping": True}
+    if url.startswith(("postgres://", "postgresql://")):
+        url = "postgresql+psycopg://" + url.split("://", 1)[1]
+    if url.startswith("postgresql+psycopg://"):
+        kw["connect_args"] = {"prepare_threshold": None}
     if url.startswith("sqlite:///"):
         os.makedirs("data", exist_ok=True)
-    e = create_engine(url, pool_pre_ping=True)
+    e = create_engine(url, **kw)
     with e.begin() as c:
         c.execute(text("CREATE TABLE IF NOT EXISTS users(username TEXT PRIMARY KEY, salt TEXT, pw TEXT, created TEXT)"))
         c.execute(text("CREATE TABLE IF NOT EXISTS events(ts TEXT, username TEXT, session TEXT, event TEXT, payload TEXT)"))
