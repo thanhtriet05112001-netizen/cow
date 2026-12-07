@@ -1,0 +1,5 @@
+streamlit>=1.36
+requests
+plotly
+sqlalchemy>=2
+psycopg2-binary

@@ -1,0 +1,31 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+body{margin:0;font-family:system-ui,sans-serif}
+textarea{width:100%;height:380px;box-sizing:border-box;font:17px/1.7 Georgia,serif;padding:14px;border:1px solid #d6dfdc;border-radius:8px;resize:vertical;background:#fff;color:#1b2a29}
+#m{font:13px system-ui;color:#5e6f6d;padding:4px 2px}
+</style></head><body>
+<textarea id="t" spellcheck="false"></textarea><div id="m"></div>
+<script>
+// Component 2 chiều: đo gõ phím/dán ở trình duyệt, gửi về Python (debounce 700ms). Bộ đếm cộng dồn từ args.base.
+const T=document.getElementById('t'),M=document.getElementById('m');
+let a={},ready=false,t0=Date.now(),last=0,lastAct=Date.now(),active=0,pauses=0,idleSent=false,tm=null,c={tot:0,pau:0,pn:0,pc:0,pni:0,first:null};
+const post=o=>parent.postMessage(Object.assign({isStreamlitMessage:true},o),'*');
+const words=()=>(T.value.trim().match(/\S+/g)||[]).length;
+const state=x=>Object.assign({text:T.value,words:words(),active_ms:active,pauses,tot_s:c.tot,pau_s:c.pau,pn:c.pn,pc:c.pc,pni:c.pni,first_ms:c.first,idle:false,nonce:Date.now()},x||{});
+const send=v=>post({type:'streamlit:setComponentValue',value:v,dataType:'json'});
+function ui(){const w=words(),wpm=active>3000?Math.round(w/(active/60000)):0;M.textContent=w+' từ · '+wpm+' từ/phút · dừng '+(last?Math.floor((Date.now()-last)/1000):0)+'s';}
+const act=()=>{lastAct=Date.now()};
+T.addEventListener('keydown',act);T.addEventListener('click',act);
+T.addEventListener('input',()=>{const n=Date.now();act();if(c.first===null)c.first=n-t0;
+  if(last&&n-last<5000)active+=n-last;
+  if(last&&a.pause_sec&&n-last>=a.pause_sec*1000)pauses++;
+  last=n;idleSent=false;clearTimeout(tm);tm=setTimeout(()=>send(state()),700);ui();});
+T.addEventListener('paste',e=>{const t=((e.clipboardData||window.clipboardData).getData('text')||'').trim();
+  if(t.length>2&&(a.internal_ref||'').includes(t))c.pni++;else{c.pn++;c.pc+=t.length;}});
+setInterval(()=>{if(!ready)return;ui();
+  if(a.mode!=='d2'){c.tot++;const idle=(Date.now()-lastAct)/1000;if(idle>60)c.pau+=idle<=61?Math.round(idle):1;}   // P_j > 60s bị trừ khỏi T_active
+  const s=a.pause_sec||0;if(s&&last&&!idleSent&&Date.now()-last>s*1000&&words()>=3){idleSent=true;send(state({idle:true}));}},1000);
+window.addEventListener('message',e=>{if(!e.data||e.data.type!=='streamlit:render')return;
+  a=e.data.args||{};if(!ready){T.value=a.initial||'';T.placeholder=a.placeholder||'';Object.assign(c,a.base||{});ready=true;t0=Date.now();}
+  post({type:'streamlit:setFrameHeight',height:440});});
+post({type:'streamlit:componentReady',apiVersion:1});post({type:'streamlit:setFrameHeight',height:440});
+</script></body></html>
