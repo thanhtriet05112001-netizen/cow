@@ -16,7 +16,7 @@ def _cfg(k, d=""):
 @st.cache_resource
 def engine():
     url = _cfg("DATABASE_URL", "sqlite:///data/app.db")
-        kw = {"pool_pre_ping": True}
+    kw = {"pool_pre_ping": True}
     if url.startswith(("postgres://", "postgresql://")):
         url = "postgresql+psycopg://" + url.split("://", 1)[1]
     if url.startswith("postgresql+psycopg://"):
